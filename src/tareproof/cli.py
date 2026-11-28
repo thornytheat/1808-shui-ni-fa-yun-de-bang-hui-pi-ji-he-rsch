@@ -1,9 +1,20 @@
 import argparse
 import json
+from datetime import datetime
 from pathlib import Path
 from .workflow import Session,tare_DEFAULT_INPUT,tare_DEFAULT_CLOCK
 from .profile import tare_BASE_CAPACITY
 from .weigh_revisions.service import tare_export_plan
+from .label_review.contracts import tare_LabelCorrection
+
+
+def tare_load_corrections(path):
+    payload = json.loads(Path(path).read_text(encoding='utf-8'))
+    if not isinstance(payload, list):
+        raise ValueError('纠错清单须为 JSON 数组，每项含 reference、corrected_target、received')
+    return tuple(tare_LabelCorrection(item['reference'], float(item['corrected_target']),
+                                      datetime.fromisoformat(item['received']))
+                 for item in payload)
 
 
 def tare_main(arguments=None):
@@ -21,6 +32,11 @@ def tare_main(arguments=None):
             tare_task.add_argument('destination',type=Path)
     tare_detail = tare_actions.add_parser('record')
     tare_detail.add_argument('reference')
+    tare_review = tare_actions.add_parser('label-review')
+    tare_review.add_argument('corrections',type=Path,help='纠错清单 JSON：[{reference,corrected_target,received}]')
+    tare_review.add_argument('--retrain-budget',type=int,default=12)
+    tare_review.add_argument('--capacity',type=int,default=tare_BASE_CAPACITY)
+    tare_review.add_argument('--signed-revision',type=int,default=None,help='已签回执版本；提供则先复现其队列')
     tare_config = tare_command.parse_args(arguments)
     try:
         session = Session(tare_config.source,tare_config.clock)
@@ -34,6 +50,18 @@ def tare_main(arguments=None):
             report=session.document(tare_config.capacity,tare_config.unavailable)
         elif tare_config.command=='compare':
             report=session.difference(tare_config.capacity,tare_config.unavailable)
+        elif tare_config.command=='label-review':
+            corrections = tare_load_corrections(tare_config.corrections)
+            signed_queue = None
+            if tare_config.signed_revision is not None:
+                from .api import tare_storage
+                receipt = tare_storage().revision(tare_config.signed_revision)
+                if receipt is None:
+                    raise ValueError(f'已签回执版本 {tare_config.signed_revision} 不存在')
+                signed_queue = session.plan_from_signed(receipt)
+            outcome = session.review_mislabels(corrections, retrain_budget=tare_config.retrain_budget,
+                                               capacity=tare_config.capacity, signed_queue=signed_queue)
+            report = outcome.public()
         else:
             key,plan,_=session.preview(tare_config.capacity,tare_config.unavailable)
             tare_export=tare_export_plan(plan,key)

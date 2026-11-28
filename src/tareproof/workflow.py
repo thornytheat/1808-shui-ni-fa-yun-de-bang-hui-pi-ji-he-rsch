@@ -11,6 +11,7 @@ from .fraud_forest.service import tare_fit, tare_paired, tare_local_sensitivity,
 from .tare_evaluation.service import tare_calibrate, tare_evaluate, tare_benchmark, tare_audit_residuals, tare_reliability_points, tare_choose_operating_threshold
 from .lane_drift.service import tare_watch, tare_conditional_population, tare_isolate_mix, tare_paired_historical_reasons, tare_observable_shift_alerts
 from .dispatch_review.service import tare_build_plan, tare_judge, tare_affected, tare_reserve_sensitivity, tare_availability_impact
+from .label_review.service import tare_review_mislabels
 from .weigh_revisions.service import tare_fingerprint
 
 tare_DATA = Path(__file__).resolve().parents[2]/'sample_data'
@@ -101,3 +102,30 @@ class Session:
         before = self.preview()[1]
         after = self.preview(capacity,unavailable)[1]
         return {'before':before.summary(),'after':after.summary(),'changed':tare_affected(before,after)}
+
+    def review_mislabels(self, corrections, retrain_budget=12, capacity=tare_BASE_CAPACITY, signed_queue=None):
+        """复核已签回执中的错标：在重训上限内定位会换位的车，证据不足者留待核。"""
+        return tare_review_mislabels(
+            corrections, fit_records=self.replay.fit.booked,
+            calibration_records=self.replay.calibration.booked,
+            live_tickets=self.replay.live, live_signals=self.live_signals,
+            geometry=self.geometry, model=self.model, calibration=self.calibration,
+            capacity=capacity, retrain_budget=retrain_budget,
+            as_of=self.clock.scored, signed_queue=signed_queue)
+
+    def plan_from_signed(self, receipt):
+        """从已签回执快照重建只含处置信息的方案，供错标复核复现比对；回执本身不被改写。"""
+        from .dispatch_review.contracts import tare_Placement, tare_Plan
+        payload = receipt.payload
+        if 'queue' not in payload or 'summary' not in payload:
+            raise ValueError('签发回执没有方案清单')
+        candidates = {item.reference: item for item in self.candidates}
+        placements = []
+        for row in payload['queue']:
+            if row['reference'] not in candidates:
+                raise ValueError('回执含本批不存在的单据，无法复现')
+            placements.append(tare_Placement(candidates[row['reference']], row['state'],
+                                             row['units'], row['position'], tuple(row['resolution'])))
+        summary = payload['summary']
+        return tare_Plan(summary['capacity'], summary['remaining'], tuple(placements),
+                         tuple(sorted(summary['by_area'].items())))

@@ -12,6 +12,8 @@ from .workflow import Session,tare_DEFAULT_INPUT,tare_DEFAULT_CLOCK
 from .profile import tare_TITLE,tare_ROLE,tare_DOCUMENT,tare_OUTCOME,tare_UNIT,tare_ACTION,tare_HOLD,tare_BASE_CAPACITY,tare_CAPACITY_LABEL,tare_AREA_NAMES,tare_BRIEF
 from .weigh_revisions.service import tare_ReceiptStore, tare_export_plan, tare_verify_receipt_chain, tare_signed_batch_totals, tare_signed_review_queue
 from .weigh_revisions.contracts import tare_ReplayConflict, tare_StalePlan
+from .label_review.contracts import tare_LabelCorrection
+from datetime import datetime
 
 app = FastAPI(title=tare_TITLE,description=tare_BRIEF,version='1.0.0')
 tare_WEB = Path(__file__).with_name('web')
@@ -26,6 +28,17 @@ class tare_Issue(tare_Scenario):
     key: str = Field(min_length=4,max_length=96)
     operator: str = Field(min_length=1,max_length=64)
     expected_revision: int = Field(ge=0)
+
+class tare_CorrectionItem(BaseModel):
+    reference: str = Field(min_length=1,max_length=48)
+    corrected_target: float = Field(ge=0.0,le=1.0)
+    received: str
+
+class tare_LabelReviewRequest(BaseModel):
+    corrections: list[tare_CorrectionItem] = Field(min_length=1,max_length=200)
+    retrain_budget: int = Field(default=12,ge=0,le=10000)
+    capacity: int = Field(default=tare_BASE_CAPACITY,ge=0,le=5000)
+    signed_revision: int | None = Field(default=None,ge=1)
 
 @lru_cache(maxsize=3)
 def tare_from_disk(source,clock,source_mtime,clock_mtime):
@@ -145,3 +158,22 @@ def tare_signed_revision(revision:int):
     if tare_result is None:
         raise HTTPException(status_code=404,detail='签发版本不存在')
     return tare_result.public()
+
+@app.post('/api/label-review')
+def tare_label_review(request:tare_LabelReviewRequest):
+    session = current()
+    try:
+        corrections = tuple(tare_LabelCorrection(item.reference, item.corrected_target,
+                                                 datetime.fromisoformat(item.received))
+                            for item in request.corrections)
+        signed_queue = None
+        if request.signed_revision is not None:
+            receipt = tare_storage().revision(request.signed_revision)
+            if receipt is None:
+                raise HTTPException(status_code=404,detail='签发版本不存在')
+            signed_queue = session.plan_from_signed(receipt)
+        outcome = session.review_mislabels(corrections, retrain_budget=request.retrain_budget,
+                                           capacity=request.capacity, signed_queue=signed_queue)
+    except ValueError as tare_error:
+        raise HTTPException(status_code=422,detail=str(tare_error)) from tare_error
+    return outcome.public()

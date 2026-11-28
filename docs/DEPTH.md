@@ -12,6 +12,7 @@
 | M6 | lane_drift · 按历史分桶和工位构成报告分布变化 | 散装车回皮单 | `src/tareproof/lane_drift/service.py` | `tests/test_lane_drift.py` |
 | M7 | dispatch_review · 按多条状态约束和可用容量形成处置单 | 散装车回皮单 | `src/tareproof/dispatch_review/service.py` | `tests/test_dispatch_review.py` |
 | M8 | weigh_revisions · 原子签发、并发拦截和 CSV 守恒导出 | 散装车回皮单 | `src/tareproof/weigh_revisions/service.py` | `tests/test_weigh_revisions.py` |
+| M9 | label_review · 已签回执错标复核，在重训次数上限内回放换位影响 | 散装车回皮单 | `src/tareproof/label_review/service.py` | `tests/test_label_review.py` |
 
 ## 陷阱登记
 
@@ -27,6 +28,9 @@
 | TRAP-44 | 分布外警戒转人工 | 显式边界验证与可定位回执 | `src/tareproof/tare_features/service.py` | `tests/test_tare_features.py::test_ood_can_veto_a_high_point_forecast` |
 | TRAP-53 | 逐笔与批量推断一致 | 显式边界验证与可定位回执 | `src/tareproof/fraud_forest/service.py` | `tests/test_fraud_forest.py::test_batch_and_singleton_agree` |
 | TRAP-54 | 上游变化更新预览指纹 | 显式边界验证与可定位回执 | `src/tareproof/weigh_revisions/service.py` | `tests/test_weigh_revisions.py::test_changed_input_rejects_old_preview` |
+| TRAP-61 | 同批重训让错标影响相互抵消 | 单笔重训优先归因，仅合并重训出现的换位留待核 | `src/tareproof/label_review/service.py` | `tests/test_label_review.py::test_batch_retrain_can_cancel_singleton_effects` |
+| TRAP-62 | 原名单重算不可复现时误下换位结论 | 基线模型、校准与已签队列三重复现核验，失败即阻断 | `src/tareproof/label_review/service.py` | `tests/test_label_review.py::test_non_reproducible_baseline_blocks_all_conclusions` |
+| TRAP-63 | 晚到纠错在入账前参与复核 | 按入账时点隔离 NOT_YET_BOOKED | `src/tareproof/label_review/service.py` | `tests/test_label_review.py::test_late_correction_is_quarantined_before_booking` |
 
 ## 对账与不变量规则
 
