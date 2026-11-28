@@ -1,0 +1,14 @@
+tare_TITLE = '水泥发运地磅回皮稽核'
+tare_ROLE = '水泥厂地磅稽核员'
+tare_DOCUMENT = '散装车回皮单'
+tare_OUTCOME = '异常回皮概率'
+tare_UNIT = '概率'
+tare_ACTION = '发起双秤复称'
+tare_HOLD = '暂停未完成净重结算'
+tare_BASE_CAPACITY = 180
+tare_CAPACITY_LABEL = '双秤复称分钟'
+tare_AREA_NAMES = ('地磅北门', '地磅东门', '地磅调拨')
+tare_BRIEF = '回皮稽核先冻结净重结算风险，再按双秤复称能力安排。'
+tare_FIELDS = (('tare_delta', '历史皮重差', '1', '28'), ('queue_minutes', '进厂等待', '1', '42'), ('reweighs', '重称次数', '0', '8'), ('seal_age', '封签留库小时', '1', '24'))
+tare_ALGORITHM = 'forest'
+tare_CLASSIFICATION = True

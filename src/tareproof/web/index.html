@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>水泥发运地磅回皮稽核</title>
+  <link rel="stylesheet" href="/assets/theme.css">
+  <script type="module" src="/assets/workbench.js"></script>
+</head>
+<body data-layout="register">
+<div class="page">
+  <header class="hero">
+    <div><p class="role">水泥厂地磅稽核员</p><h1>水泥发运地磅回皮稽核</h1><p class="brief">回皮稽核先冻结净重结算风险，再按双秤复称能力安排。</p></div>
+    <nav aria-label="工作台导航"><a class="anchor" href="#queue">散装车回皮单 <span aria-hidden="true">↘</span></a></nav>
+  </header>
+  <form id="controls" class="tools">
+    <label for="capacity">双秤复称分钟<input id="capacity" type="number" min="0" max="5000" required></label>
+    <label for="unavailable">停用分区<select id="unavailable"><option value="">无</option></select></label>
+    <button type="submit" id="preview">重算方案</button>
+    <button type="button" class="secondary" id="export">下载 CSV</button>
+    <button type="button" class="secondary" id="issue" disabled>签发方案</button>
+    <output id="feedback" aria-live="polite">正在加载单据</output>
+  </form>
+  <main class="workbench">
+    <section id="metrics" class="metrics kpis" aria-label="批次指标"></section>
+    <section class="panel chartshell"><div class="paneltop"><h2>车道复称构成</h2><span id="chart-legend">模型证据</span></div>
+      <canvas id="chart" class="chart" aria-label="分区计划与待办分布" role="img"></canvas>
+      <p id="chart-text" class="plot-caption"></p>
+      <details id="model"><summary>训练、校准与漂移</summary><div id="model-contents"></div></details>
+    </section>
+    <section class="panel" id="queue"><div class="paneltop"><h2>散装回皮台账</h2><span id="row-count"></span></div>
+      <div class="queue-tools"><label for="area">分区<select id="area"><option value="">全部</option></select></label>
+      <label for="state">处置状态<select id="state"><option value="">全部</option><option value="manual">人工复核</option>
+      <option value="scheduled">已排入</option><option value="waiting">等待容量</option><option value="monitor">持续观测</option>
+      <option value="held">分区暂停</option></select></label></div>
+      <div class="list-head"><span>单据</span><span>异常回皮概率</span><span>预留</span><span>进度</span></div>
+      <div id="rows" class="rows" aria-label="可选业务单据"></div>
+    </section>
+    <section class="panel" id="detail"><div class="paneltop"><h2>磅单追踪</h2><span id="detail-area"></span></div>
+      <div id="record"><p>选择一张业务单据查看。</p></div>
+    </section>
+  </main>
+  <footer><span id="data-stamp"></span><a href="/docs">接口文档</a></footer>
+</div>
+<dialog id="sign-dialog" aria-labelledby="sign-title"><form id="sign-form">
+  <h2 id="sign-title">签发方案</h2><p id="sign-summary"></p>
+  <label for="operator">签发人<input id="operator" required maxlength="64" autocomplete="name"></label>
+  <div class="dialog-actions"><button type="button" class="secondary" id="cancel">取消</button><button type="submit" id="confirm">确认签发</button></div>
+  <p id="sign-error" role="status"></p>
+</form></dialog>
+</body>
+</html>
